@@ -55,6 +55,25 @@ document consistency check; `README.md` describes the routes in prose.
   row names a commit SHA (7 to 40 hex characters, not all digits). Do not leave required evidence only in `/tmp`.
   The `typecheck + test` job checks this table with `scripts/check-pr-receipt.mjs` and fails when it
   is missing or malformed; the job also runs on body edits, so fixing the body re-runs the check.
+- Prepare the receipt before the push, and publish it with the push. The check runs on `synchronize`
+  and on `edited`. A push made while the body has a missing or malformed receipt can fail that
+  push's run until the body is fixed; whether a receipt names the current head stays with the
+  reviewer. Write the body for the new commit, then run `node ~/.claude/bin/push-with-receipt.mjs
+  --body-file <file>` (the source is `claude/bin/push-with-receipt.mjs` in
+  `Daysun-Labs/claude-dotfiles`). It runs `scripts/check-pr-receipt.mjs` on the body the way CI does
+  and requires the receipt to name the local HEAD. It uses the git remote whose fetch and push URLs
+  are the repository `gh` names, and refuses the default branch, more than one open pull request for
+  the branch, and a non-fast-forward push. For an open pull request and a new commit it pushes,
+  waits until the pull request shows the new head, and then edits the body within seconds; the
+  edit's run checks the new head while the body holds the new receipt, and it cancels the push's run
+  while that run is still queued or running. A push that did not land changes nothing (a lost
+  acknowledgement is checked against the branch), and the body is never edited before the pull
+  request shows the new head. When HEAD is already pushed it only edits the body. With `--title` and
+  no open pull request it pushes the branch first, confirms the branch tip, opens the pull request
+  with the body and confirms its head. When a step fails it reports the state and stops, and it
+  never writes a body back; if the push landed but the edit did not, start the next run from the
+  live body (`gh pr view --json body`) so edits made since are kept; once the pull request shows the
+  new head, it only edits the body. The check itself is unchanged.
 - Re-read the head before merging and pass `--match-head-commit <current-head-sha>` to
   `gh pr merge`. A push after the green run needs a new green run.
 - Changes to this file, `.github/workflows/`, or agent instructions are control-plane changes: the
