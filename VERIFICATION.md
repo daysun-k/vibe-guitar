@@ -56,20 +56,24 @@ document consistency check; `README.md` describes the routes in prose.
   The `typecheck + test` job checks this table with `scripts/check-pr-receipt.mjs` and fails when it
   is missing or malformed; the job also runs on body edits, so fixing the body re-runs the check.
 - Write the receipt before the push, not after it. The check runs on `synchronize` and on `edited`,
-  so a push made while the body still holds an outdated or malformed receipt can fail that push's
-  run once, until the body is fixed. Prepare the body for the new commit, then run `node
-  ~/.claude/bin/push-with-receipt.mjs --body-file <file>` (add `--title <title>` to open a new pull
-  request; the source is `claude/bin/push-with-receipt.mjs` in `Daysun-Labs/claude-dotfiles`). It
-  runs `scripts/check-pr-receipt.mjs` on the body the way CI does and requires the receipt to name
-  the local HEAD, pins one repository for `gh` and `git push`, refuses the default branch, an
-  ambiguous pull request and a push that `git push --dry-run` rejects, then edits the body and
-  pushes right away. After a failed step it checks whether the update landed; otherwise it puts the
-  previous body back only while the live body is still its own, and leaves a saved copy when it
-  cannot. Use it for a body-only edit too: when HEAD is already pushed it checks the body and only
-  edits it. The body edit starts an `edited` run on the old head; the concurrency group cancels it
-  when the push's run arrives while it is still queued or running, and a run that already finished
-  keeps its result on the old head, which is no longer the pull request head. The check itself is
-  unchanged.
+  so a push made while the body still has a missing or malformed receipt fails that push's run until
+  the body is fixed. Prepare the body for the new commit, then run `node
+  ~/.claude/bin/push-with-receipt.mjs --body-file <file>` (the source is
+  `claude/bin/push-with-receipt.mjs` in `Daysun-Labs/claude-dotfiles`). It runs
+  `scripts/check-pr-receipt.mjs` on the body the way CI does and requires the receipt to name the
+  local HEAD. It uses the git remote whose fetch and push URLs are the repository `gh` names, and
+  refuses the default branch, more than one open pull request for the branch, and a push that `git
+  push --dry-run` rejects. For an open pull request and a new commit it edits the body and then
+  pushes; when HEAD is already pushed it only edits the body; with `--title` and no open pull
+  request it pushes the branch first, confirms the branch tip, and then opens the pull request with
+  the body. If a step fails after the edit, it checks whether the update landed and otherwise puts
+  the previous body back while the live body is still its own; when it can do neither, it keeps the
+  previous body in a file and prints the path. An interrupted run is finished by running the same
+  command again. When it also pushes, the body edit first starts an `edited` run on the old head;
+  the concurrency group cancels it when the push's run arrives while it is still queued or running,
+  and a run that already finished keeps its result on the old head, which is no longer the pull
+  request head. The check itself is unchanged. Whether a receipt names the current head stays with
+  the reviewer.
 - Re-read the head before merging and pass `--match-head-commit <current-head-sha>` to
   `gh pr merge`. A push after the green run needs a new green run.
 - Changes to this file, `.github/workflows/`, or agent instructions are control-plane changes: the
