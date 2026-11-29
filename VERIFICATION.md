@@ -55,6 +55,14 @@ document consistency check; `README.md` describes the routes in prose.
   row names a commit SHA (7 to 40 hex characters, not all digits). Do not leave required evidence only in `/tmp`.
   The `typecheck + test` job checks this table with `scripts/check-pr-receipt.mjs` and fails when it
   is missing or malformed; the job also runs on body edits, so fixing the body re-runs the check.
+- Write the receipt before the push, not after it: a push followed later by a body fix fails the
+  push's run once. Prepare the body for the new commit, then run
+  `node ~/.claude/bin/push-with-receipt.mjs --body-file <file>` (add `--title <title>` for a new pull
+  request; source `claude/bin/push-with-receipt.mjs` in `Daysun-Labs/claude-dotfiles`). It runs
+  `scripts/check-pr-receipt.mjs` on the body, requires the receipt to name the local HEAD, refuses a
+  non-fast-forward push, edits the body and then pushes, and restores the previous body if the push
+  fails. Use it for body-only edits too. The `edited` run on the old head is cancelled by the
+  concurrency group when the push arrives; the check itself is unchanged.
 - Re-read the head before merging and pass `--match-head-commit <current-head-sha>` to
   `gh pr merge`. A push after the green run needs a new green run.
 - Changes to this file, `.github/workflows/`, or agent instructions are control-plane changes: the
