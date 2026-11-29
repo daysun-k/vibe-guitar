@@ -267,13 +267,19 @@ function simulateSession(trueLatency: number, latencyUsed: number, opts: SimOpti
 
   const BLOCK = 4096;
   const total = Math.floor(endCtx * sr);
+  // Samples are visited in time order, so the piece under each one is found by moving a cursor
+  // forward instead of scanning all pieces twice per sample: the same piece as pieceAt(tt) (the
+  // last one with ctx <= tt; pieces are in ctx order) and the same position as posAt(tt), so the
+  // simulated capture is unchanged, only cheaper.
+  let pi = 0;
   for (let f0 = 0; f0 + BLOCK <= total; f0 += BLOCK) {
     const block = new Float32Array(BLOCK);
     for (let i = 0; i < BLOCK; i++) {
       const tt = (f0 + i) / sr - trueLatency;
-      const p = pieceAt(tt);
+      while (pi + 1 < pieces.length && pieces[pi + 1].ctx <= tt) pi++;
+      const p = pieces[pi];
       if (!p.playing || tt < 0) continue;
-      const idx = Math.round(posAt(tt) * sr);
+      const idx = Math.round((p.media + (tt - p.ctx) * p.rate) * sr);
       block[i] = idx >= 0 && idx < track.length ? track[idx] : 0;
     }
     placer.pushBlock(block, sr, f0 + BLOCK);
@@ -339,7 +345,12 @@ function beforeFix(s: ProbeSessionDump): ProbeSessionDump {
 }
 
 describe('VGT-22: per-anchor offset (simulated startup)', () => {
-  const startup = () => STARTUPS.map((d) => simulateSession(0.08, 0.05, { startupSec: d }));
+  // The simulation is deterministic, so the three tests below share one run of it; each gets its
+  // own deep copy, so no test can see what another did to its dump. Rebuilding it in every test
+  // kept each one CPU-bound for seconds on a loaded CI runner, past the 5 s test timeout
+  // (run 45750509761).
+  let startupRun: ProbeSessionDump[] | null = null;
+  const startup = () => structuredClone((startupRun ??= STARTUPS.map((d) => simulateSession(0.08, 0.05, { startupSec: d }))));
 
   // Reproduction with the placement before the fix (the 2026-11-13 real-run pattern: segment
   // medians 17.0, 80.5 and 82.5 ms in one session, flat inside each segment, p95 53 ms).
