@@ -65,13 +65,15 @@ document consistency check; `README.md` describes the routes in prose.
   are the repository `gh` names, and refuses the default branch, more than one open pull request for
   the branch, and a non-fast-forward push. For an open pull request and a new commit it pushes,
   waits until the pull request shows the new head, and then edits the body within seconds; the
-  edit's run reads the new head and the new receipt together, and it cancels the push's run while
-  that run is still queued or running. A failed push changes nothing, and the body is never edited
-  before the pull request shows the new head. When HEAD is already pushed it only edits the body.
-  With `--title` and no open pull request it pushes the branch first, confirms the branch tip, opens
-  the pull request with the body and confirms its head. When a step fails it reports the state and
-  stops, and it never writes a body back; if the push landed but the edit did not, run it again, and
-  it only edits the body. The check itself is unchanged.
+  edit's run checks the new head while the body holds the new receipt, and it cancels the push's run
+  while that run is still queued or running. A push that did not land changes nothing (a lost
+  acknowledgement is checked against the branch), and the body is never edited before the pull
+  request shows the new head. When HEAD is already pushed it only edits the body. With `--title` and
+  no open pull request it pushes the branch first, confirms the branch tip, opens the pull request
+  with the body and confirms its head. When a step fails it reports the state and stops, and it
+  never writes a body back; if the push landed but the edit did not, start the next run from the
+  live body (`gh pr view --json body`) so edits made since are kept; once the pull request shows the
+  new head, it only edits the body. The check itself is unchanged.
 - Re-read the head before merging and pass `--match-head-commit <current-head-sha>` to
   `gh pr merge`. A push after the green run needs a new green run.
 - Changes to this file, `.github/workflows/`, or agent instructions are control-plane changes: the
