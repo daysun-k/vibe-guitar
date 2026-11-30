@@ -6,19 +6,20 @@ on a real browser or phone is needed. Commands come from `package.json`; the app
 
 ## Verification matrix
 
-| Surface | Command or check | Required result | Evidence |
-|---|---|---|---|
-| CI | `PR checks / typecheck + test` (`.github/workflows/pr-checks.yml`) | Success on the pull request head | Actions run URL and the head SHA it ran on |
-| Local, every change | `npm run typecheck && npm test` | Exit 0 | Test summary line in the receipt (files, tests passed, skipped) |
-| Local, extension build | `npm run fetch-models` (once) then `npm run build` | Exit 0, manifest reference check passes | Receipt output |
-| Optional, audio features | `npm run fetch-models` (once, for `models/mel-filterbank.bin`), `uv run --with librosa==0.10.2.post1 --with numpy python scripts/verify-features.py`, then `npm test` | The two parity tests in `tests/features.test.ts` run (not skipped) and pass | Receipt output naming both tests |
-| Manual, browser | The extension loaded from `dist/` in desktop Chrome on a YouTube or YouTube Music song (README "Load and test") | The changed behaviour is seen as described | Receipt row with what was checked, build commit and date; screenshots under `docs/` only when needed |
-| Manual, phone | `npm run phone-check`, `npm run phone-layout`, then a real phone on the same Wi-Fi (README "Phone music stand") | Scripts exit 0; the phone shows the changed view | Receipt output plus what was seen on the phone |
+| Surface | Command or check | Required result | Evidence | Does not check / assumes |
+|---|---|---|---|---|
+| CI | `PR checks / typecheck + test` (`.github/workflows/pr-checks.yml`) | Success on the pull request head | Actions run URL and the head SHA it ran on | Runs on a GitHub-hosted `ubuntu-latest` runner with Node 26 and `npm ci --ignore-scripts`, so no install script runs. It does not build the extension and does not download the models, so the two parity tests skip (see the note below). The receipt step checks the table's format only: it does not check that a row's SHA is the current head, that a result is true, or that a `Fails first:` line is present; it is skipped on push and dispatch runs. |
+| Local, every change | `npm run typecheck && npm test` | Exit 0 | Test summary line in the receipt (files, tests passed, skipped) | `tsc` covers `src/`, `tests/` and `vitest.config.ts` only, not `scripts/*.mjs`. Vitest runs `tests/**/*.test.ts` in the `node` environment: no browser, no real `chrome` APIs (tests that touch them stub the global), no audio capture and no real model run. Without the local files the two parity tests skip. |
+| Local, extension build | `npm run fetch-models` (once) then `npm run build` | Exit 0, manifest reference check passes | Receipt output | The check in `scripts/build.mjs` only confirms MV3 and that a fixed list of files exists in `dist/`: the service worker, side panel and content scripts the manifest names, the offscreen page, capture worklet, model and level workers and bench files, the ONNX Runtime WASM and the packaged models. Other manifest entries are not checked. It does not load the extension in Chrome, run any bundle, or check model contents beyond what `fetch-models` checked. |
+| Optional, audio features | `npm run fetch-models` (once, for `models/mel-filterbank.bin`), `uv run --with librosa==0.10.2.post1 --with numpy python scripts/verify-features.py`, then `npm test` | The two parity tests in `tests/features.test.ts` run (not skipped) and pass | Receipt output naming both tests | The CQT reference is one 12-second synthetic signal (three piano-like chords plus light noise), not a recorded song; the test compares interior frames and bins above the noise floor only, and requires the same frame count and a mean absolute log-CQT difference below 0.1 (the maximum is printed, not bounded). The filterbank test assumes `models/mel-filterbank.bin` is the torchaudio reference. Neither checks the model's chord output. |
+| Manual, browser | The extension loaded from `dist/` in desktop Chrome on a YouTube or YouTube Music song (README "Load and test") | The changed behaviour is seen as described | Receipt row with what was checked, build commit and date; screenshots under `docs/` only when needed | A person's look at one browser, machine and song at a time. It covers only what the receipt row names; other songs, browsers and phone Chrome are not checked. |
+| Manual, phone | `npm run phone-check`, `npm run phone-layout`, then a real phone on the same Wi-Fi (README "Phone music stand") | Scripts exit 0; the phone shows the changed view | Receipt output plus what was seen on the phone | `phone-check` uses a fake side panel and a fake phone against the relay on this Mac's LAN address. `phone-layout` measures the page in headless Chromium with phone sizes emulated, not in Safari or on a device; it exits 2 without running when no Chromium is found, which is not a pass. The real phone is one device and network at a time. |
 
 The CI job runs on every pull request with no path filter, so docs-only pull requests get a run too.
 On pull requests it also checks the `## 검증` receipt in the body (see "Merge rules").
-It does not build the extension: the build needs the pinned models (`models/`, gitignored, ~22 MB),
-which CI does not download. Two tests skip without local files: the mel filterbank test needs
+The `Does not check / assumes` column records what each check leaves out; the CI row's note that CI
+does not build the extension comes from here: the build needs the pinned models (`models/`,
+gitignored, ~22 MB), which CI does not download. Two tests skip without local files: the mel filterbank test needs
 `models/mel-filterbank.bin` (from `npm run fetch-models`), and the CQT parity test needs
 `bench-out/cqt-parity.json` (from `scripts/verify-features.py`). A skipped test is not a pass for the
 change that it covers.
@@ -55,6 +56,15 @@ document consistency check; `README.md` describes the routes in prose.
   row names a commit SHA (7 to 40 hex characters, not all digits). Do not leave required evidence only in `/tmp`.
   The `typecheck + test` job checks this table with `scripts/check-pr-receipt.mjs` and fails when it
   is missing or malformed; the job also runs on body edits, so fixing the body re-runs the check.
+- A pull request that adds a check or test, or changes an assertion, shows that the check fails
+  first. Its `## 검증` section has a line under the table starting `Fails first:` that names what was
+  broken on purpose, the command run, and the failing output it printed, for each added or changed
+  check (for example `Fails first: disabled the empty-cell rule in checkReceipt; npx vitest run
+  tests/check-pr-receipt.test.ts -> "fails on missing status values and empty cells" failed:
+  expected [] to deeply equal [ 'row 1: empty cell(s): State' ]`). The
+  break is reverted before the commit. A pull request that adds or changes no check or test needs no
+  such line. `scripts/check-pr-receipt.mjs` does not enforce this line: it sees only the body, not the
+  changed files, so the reviewer checks it.
 - Prepare the receipt before the push, and publish it with the push. The check runs on `synchronize`
   and on `edited`. A push made while the body has a missing or malformed receipt can fail that
   push's run until the body is fixed; whether a receipt names the current head stays with the
