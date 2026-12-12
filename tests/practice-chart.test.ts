@@ -361,4 +361,31 @@ describe('scripts/practice-charts.mjs', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('defaults its folders to ~/Work/vibe-guitar/audio and follows VIBE_GUITAR_AUDIO_DIR', () => {
+    const script = new URL('../scripts/practice-charts.mjs', import.meta.url).href;
+    const probe = `const m = await import(${JSON.stringify(script)});
+      const home = '/h/someone';
+      console.log(JSON.stringify({
+        name: m.AUDIO_DIR_ENV,
+        unset: m.audioDir({}, home),
+        blank: m.audioDir({ VIBE_GUITAR_AUDIO_DIR: '  ' }, home),
+        abs: m.audioDir({ VIBE_GUITAR_AUDIO_DIR: '/data/vg-audio' }, home),
+        tilde: m.audioDir({ VIBE_GUITAR_AUDIO_DIR: '~/elsewhere/audio' }, home),
+        args: m.parseArgs(['abcdefghijk'], { VIBE_GUITAR_AUDIO_DIR: '/data/vg-audio' }),
+        realHome: m.audioDir({}) === ${JSON.stringify(path.join(homedir(), 'Work/vibe-guitar/audio'))},
+      }));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', probe], { encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    const out = JSON.parse(r.stdout.trim());
+    expect(out.name).toBe('VIBE_GUITAR_AUDIO_DIR');
+    expect(out.unset).toBe(path.join('/h/someone', 'Work/vibe-guitar/audio'));
+    expect(out.blank).toBe(out.unset);
+    expect(out.abs).toBe(path.resolve('/data/vg-audio'));
+    expect(out.tilde).toBe(path.join('/h/someone', 'elsewhere/audio'));
+    expect(out.realHome).toBe(true);
+    expect(out.args.out).toBe(path.join(path.resolve('/data/vg-audio'), 'practice-charts'));
+    expect(out.args.annotations).toBe(path.join(path.resolve('/data/vg-audio'), 'annotations/data'));
+    expect(out.args.captures).toBe(path.join(path.resolve('/data/vg-audio'), 'captures'));
+  });
 });

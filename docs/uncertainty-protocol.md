@@ -262,7 +262,8 @@ lane "?" per minute 17.74 -> 13.37 (-24.6%); visual capture of all errors 50.4% 
   docs/annotation-heldout-v1-search-log.json (no new search), the first 20 songs with a qualifying upload
   (fewer if ranks 93-136 run out). No song is skipped after its chart is seen.
 - Capture: the audio-dump build of main, official upload, from the start at 1x, one sitting; PCM kept in
-  ~/vibe-guitar-audio/captures (user decision: keep recordings).
+  ~/Work/vibe-guitar/audio/captures (user decision: keep recordings; the folder was ~/vibe-guitar-audio until
+  2026-12-12, and `$VIBE_GUITAR_AUDIO_DIR` overrides it).
 - Measured with no reference: per song and pooled, lane "?" per minute (sum over bars of flagsInBar marks / chart
   coverage minutes) for the shipped spans and for the joined drawing; R1 for every song.
 - Pass: pooled lane "?" per minute drops by at least 15% with the rule. Below 15%: report to the user (alarm);
