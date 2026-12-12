@@ -1,9 +1,10 @@
 // Builds ready-to-play practice charts for exact YouTube uploads from public human chord annotations
 // and the frozen time maps in docs/recognition-dev-maps.json (media = offsetSec + rate x annotation time).
 //   npm run practice-charts -- [--out <dir>] [--annotations <dir>] [--captures <dir>] [--maps <file>] [--allow-weak] <youtubeId|songId> ...
-// Defaults: --out ~/vibe-guitar-audio/practice-charts (an --out inside the repository is refused,
-// symlinks resolved), --annotations ~/vibe-guitar-audio/annotations/data,
-// --captures ~/vibe-guitar-audio/captures, --maps docs/recognition-dev-maps.json.
+// Defaults: --out <audio>/practice-charts (an --out inside the repository is refused,
+// symlinks resolved), --annotations <audio>/annotations/data,
+// --captures <audio>/captures, --maps docs/recognition-dev-maps.json, where <audio> is
+// $VIBE_GUITAR_AUDIO_DIR or, when that is unset or empty, ~/Work/vibe-guitar/audio (audioDir).
 // Per song it writes <out>/<youtubeId>.json (the chart, importable in the side panel) and
 // <out>/<youtubeId>.provenance.json (sources, time map, grid, timing check, agreement with the
 // annotation, label mapping). Chords come from the annotation only; the bar grid from the
@@ -21,14 +22,25 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const home = os.homedir();
 const TOOL = 'scripts/practice-charts.mjs';
 
+// The folder outside the repository that keeps recordings, annotations and generated charts.
+export const AUDIO_DIR_ENV = 'VIBE_GUITAR_AUDIO_DIR';
+export function audioDir(env = process.env, home = os.homedir()) {
+  const fromEnv = (env[AUDIO_DIR_ENV] ?? '').trim();
+  if (!fromEnv) return path.join(home, 'Work/vibe-guitar/audio');
+  if (fromEnv === '~') return home;
+  if (fromEnv.startsWith('~/')) return path.join(home, fromEnv.slice(2));
+  return path.resolve(fromEnv);
+}
+
 const USAGE =
   '사용법: npm run practice-charts -- [--out <폴더>] [--annotations <주석 폴더>] [--captures <캡처 폴더>] [--maps <시간 매핑.json>] [--allow-weak] <youtubeId 또는 곡 id> ...';
 
-export function parseArgs(argv) {
+export function parseArgs(argv, env = process.env) {
+  const audio = audioDir(env);
   const out = {
-    out: path.join(home, 'vibe-guitar-audio/practice-charts'),
-    annotations: path.join(home, 'vibe-guitar-audio/annotations/data'),
-    captures: path.join(home, 'vibe-guitar-audio/captures'),
+    out: path.join(audio, 'practice-charts'),
+    annotations: path.join(audio, 'annotations/data'),
+    captures: path.join(audio, 'captures'),
     maps: path.join(root, 'docs/recognition-dev-maps.json'),
     allowWeak: false,
     songs: [],

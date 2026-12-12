@@ -141,7 +141,8 @@ The 2026-11-13 constant had also absorbed the first-report startup delay that VG
 
 A confirmation run with a 0.069 s probe build was prepared the same day but did not start (no capture
 within 25 minutes); it is optional. Raw dump and report outside the repository:
-`~/vibe-guitar-audio/latency-probe/probe-2026-11-15-e815c21.json`, `report-2026-11-15.txt`.
+`~/Work/vibe-guitar/audio/latency-probe/probe-2026-11-15-e815c21.json`, `report-2026-11-15.txt`
+(`~/vibe-guitar-audio` until the folder moved on 2026-12-12; `$VIBE_GUITAR_AUDIO_DIR` overrides it).
 
 ## VGT-22: per-anchor offset (success criteria, written before the change)
 

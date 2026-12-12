@@ -545,11 +545,15 @@ BTC's training data, so the report keeps them apart from the held-out Billboard 
 npm run practice-charts -- [--out <dir>] [--allow-weak] <youtubeId|songId> ...
 ```
 
+`<audio>` is the folder outside the repository that keeps recordings, annotations and generated charts:
+`$VIBE_GUITAR_AUDIO_DIR` when set and not empty (a leading `~/` is read as the home folder), otherwise
+`~/Work/vibe-guitar/audio` (`audioDir` in `scripts/practice-charts.mjs`; until 2026-12-12 it was `~/vibe-guitar-audio`).
+
 Builds a ready-to-play chart for one exact YouTube upload from a public human chord annotation, so neither
 the chords nor their times depend on anyone's ear. Inputs (local only, no network): the song's entry in
 `docs/recognition-dev-maps.json` (frozen time map, media = `offsetSec` + `rate` × annotation time), the
-annotation files under `~/vibe-guitar-audio/annotations/data` (`--annotations`), and for the timing check the
-newest stored capture in `~/vibe-guitar-audio/captures/<youtubeId>` (`--captures`) and the stored auto chart the
+annotation files under `<audio>/annotations/data` (`--annotations`), and for the timing check the
+newest stored capture in `<audio>/captures/<youtubeId>` (`--captures`) and the stored auto chart the
 map was fitted on (the charts folder the maps file names). Chords are the annotation's labels mapped with the
 evaluator's Harte mapping (X shown as no chord; a symbol naming other notes is listed as simplified). Bars
 come from the annotation's beat file through the same map, or without one from the capture's tracked beats.
@@ -558,7 +562,7 @@ Chord changes move to the nearest half beat of that grid when at most 0.15 s and
 measure just under two beats and the 입문 level combines them with a neighbour).
 
 A song whose map is not `strong` (fitted to chord boundaries only, so it can be a whole beat off) is refused
-unless `--allow-weak`. Output goes outside the repository, to `~/vibe-guitar-audio/practice-charts`
+unless `--allow-weak`. Output goes outside the repository, to `<audio>/practice-charts`
 (`--out`; a folder or output file inside the repository is refused before anything is written, with
 symlinks resolved and the repository recognized by device and inode, so letter case or Unicode spelling cannot hide it;
 each file is written to a temporary file and renamed into place, so an existing link is replaced, never written through): `<youtubeId>.json` (the chart; import it with "JSON 가져오기" in the 편집 tab while that exact
